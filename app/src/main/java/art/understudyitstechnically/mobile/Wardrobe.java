@@ -134,6 +134,9 @@ public final class Wardrobe {
         }
     }
     static int[] ink(int[] art,int w,int h,int cutoff,int[] learned){
+        return mapInk(art,w,h,cutoff,learned,false);
+    }
+    static int[] mapInk(int[] art,int w,int h,int cutoff,int[] learned,boolean bins){
         int[] values=new int[art.length],hist=new int[256];
         for(int i=0;i<art.length;i++)hist[values[i]=PrintEngine.luminance(art[i])]++;
         int lo=0,hi=255,a=art.length/400,b=a;
@@ -151,7 +154,7 @@ public final class Wardrobe {
         }
         for(int i=0;i<values.length;i++){
             int v=values[i],bin=(v/8)*8+min(7,max(0,(v-nearby[i]+32)/8));
-            values[i]=(learned==null?v<cutoff:learned[bin]==0)?0xff000000:0xffffffff;
+            values[i]=bins?bin:(learned==null?v<cutoff:learned[bin]==0)?0xff000000:0xffffffff;
         }
         return values;
     }

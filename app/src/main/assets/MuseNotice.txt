@@ -1,0 +1,6 @@
+Google Magenta Arbitrary Image Stylization v1, Apache License 2.0.
+https://www.kaggle.com/models/google/arbitrary-image-stylization-v1
+TFLite 256-fp16-transfer version 1, unchanged, renamed muse.tflite.
+TFLite 256-fp16-prediction version 1 used offline to produce banjo.bin
+from Understudy's Banjo poster. Prediction weights are not required at runtime.
+TensorFlow Lite Android runtime is resolved by Gradle. See Apache-2.0.txt.

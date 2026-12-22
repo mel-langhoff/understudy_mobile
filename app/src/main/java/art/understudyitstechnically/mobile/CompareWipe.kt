@@ -38,7 +38,7 @@ fun CompareWipe(source:Bitmap?,art:Bitmap?,settings:EditSettings){
         }
     }else Box(Modifier.fillMaxWidth().height(340.dp)){LinearProgressIndicator(Modifier.fillMaxWidth())}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-        TextButton({split=0f}){Text("Stencil")}
+        TextButton({split=0f}){Text("Result")}
         TextButton({split=.5f}){Text("Half")}
         TextButton({split=1f}){Text("Photo")}
     }

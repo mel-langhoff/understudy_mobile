@@ -13,8 +13,8 @@ android {
         applicationId = "art.understudyitstechnically.mobile"
         minSdk = 28
         targetSdk = 37
-        versionCode = 24
-        versionName = "3.5.0-beta1"
+        versionCode = 27
+        versionName = "4.1.0-beta1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -37,6 +37,7 @@ android {
 }
 
 dependencies {
+    implementation("org.tensorflow:tensorflow-lite:2.17.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

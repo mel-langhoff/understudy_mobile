@@ -38,7 +38,7 @@ object U2Net {
                 }
             }?:error("Cannot read model")
             val hash=digest.digest().joinToString(""){ "%02x".format(it.toInt() and 255) }
-            require(hash==EXPECTED_MD5){"This is not the standard rembg u2net.onnx model. Choose your existing full U2-Net checkpoint."}
+            require(hash==EXPECTED_MD5||hash=="8e83ca70e441ab06c318d82300c84806"){"This is not the standard rembg u2net.onnx model. Choose rembg u2net or u2netp."}
             target.finishWrite(output)
         }catch(e:Throwable){target.failWrite(output);throw e}
     }
@@ -50,6 +50,7 @@ object U2Net {
         return key
     }
     suspend fun cutout(context:Context,source:Bitmap):Bitmap=withContext(Dispatchers.Default){
+        heatWarning(context)?.let{error(it)}
         val file=model(context);require(file.isFile){"Import u2net.onnx first"}
         val scaled=Bitmap.createScaledBitmap(source,SIDE,SIDE,true)
         val input=try{MaskMath.input(bitmapPixels(scaled))}finally{if(scaled!==source)scaled.recycle()}

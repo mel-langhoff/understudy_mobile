@@ -217,7 +217,7 @@ fun Studio() {
             Column(Modifier.weight(1f)){
                 Text("UNDERSTUDY",color=gold,fontSize=26.sp,fontWeight=FontWeight.Black)
                 Text("Technically Art.",color=pink,fontSize=18.sp,fontWeight=FontWeight.Bold)
-                Text(if(theatre)"ELECTRIC PALACE  /  3.5 BETA" else "GEORGE FOREMAN  /  3.5 BETA",color=Color.White,fontSize=11.sp)
+                Text(if(theatre)"ELECTRIC PALACE  /  4.1 BETA" else "GEORGE FOREMAN  /  4.1 BETA",color=Color.White,fontSize=11.sp)
             }
         }
         if(theatre)HorizontalDivider(color=gold) else GoldChain()
@@ -439,6 +439,18 @@ fun Studio() {
                     }) else null,
                     saveCopy={save(true)}){batchBusy=it}}
             10 -> Section("BACKGROUND"){
+                var painting by remember(photo){mutableStateOf(false)}
+                OutlinedButton({painting=true},enabled=editable&&photo!=null){Text("Paint background mask")}
+                if(painting)photo?.let{base->
+                    val original=preCutout?:base
+                    RetouchDialog(RetouchSession(base,emptyList(),false,true),{painting=false}){marks->
+                        painting=false
+                        if(marks.isNotEmpty())task("Applying mask…"){
+                            val masked=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){paintMask(base,original,marks)}
+                            preCutout=original;photo=masked;imageRevision++;tab=0
+                        }
+                    }
+                }
                 Cutout(photo,editable){cut->
                     if(preCutout==null)preCutout=photo
                     photo=cut;imageRevision++;tab=0;message="Background lifted. Restore background in Studio to start over."

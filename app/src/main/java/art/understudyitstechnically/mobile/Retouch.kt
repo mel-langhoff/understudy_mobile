@@ -63,7 +63,7 @@ fun applyRetouch(bitmap:Bitmap,strokes:List<RetouchStroke>,inverted:Boolean):Bit
     return edited
 }
 
-data class RetouchSession(val base:Bitmap,val initial:List<RetouchStroke>,val inverted:Boolean)
+data class RetouchSession(val base:Bitmap,val initial:List<RetouchStroke>,val inverted:Boolean,val masking:Boolean=false)
 
 /** Explicit Draw / Erase / Pan modes. Draw uses final-canvas normalized coordinates. */
 private class RetouchView(context:Context):View(context){
@@ -124,7 +124,17 @@ private class RetouchView(context:Context):View(context){
         if(pending.size>=2&&abs(pending[pending.size-2]-nx)+abs(pending.last()-ny)<3)return
         pending.add(nx);pending.add(ny)
     }
+    var reportZoom:(Float)->Unit={}
+    private val pinch=android.view.ScaleGestureDetector(context,object:android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
+        override fun onScale(detector:android.view.ScaleGestureDetector):Boolean{
+            zoom=(zoom*detector.scaleFactor).coerceIn(1f,8f)
+            reportZoom(zoom)
+            invalidate()
+            return true
+        }
+    })
     override fun onTouchEvent(event:MotionEvent):Boolean{
+        pinch.onTouchEvent(event)
         val v=viewport()?:return false
         when(event.actionMasked){
             MotionEvent.ACTION_DOWN->{
@@ -188,16 +198,17 @@ fun RetouchDialog(session:RetouchSession,onDismiss:()->Unit,onApply:(List<Retouc
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text("TOUCH-UP STUDIO",color=Color(0xFFFFD36A),style=MaterialTheme.typography.titleLarge)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                listOf("Ink","Erase","Pan").forEachIndexed{i,label->
+                (if(session.masking)listOf("Keep","Cut","Pan") else listOf("Ink","Erase","Pan")).forEachIndexed{i,label->
                     FilterChip(selected=mode==i,onClick={mode=i},label={Text(label)},modifier=Modifier.weight(1f))
                 }
             }
             AndroidView(factory={RetouchView(it)},modifier=Modifier.fillMaxWidth().weight(1f),update={view->
+                view.reportZoom={zoom=it}
                 view.configure(session.base,marks,session.inverted,mode,size,zoom){stroke->
                     if(marks.size<RetouchStroke.MAX_STROKES){marks=marks+stroke;undone=emptyList()}
                 }
             })
-            Text(if(mode==2)"Drag to move the enlarged artwork" else if(marks.size==RetouchStroke.MAX_STROKES)"Stroke limit reached; undo or clear a mark" else "Draw directly on the stencil • ${marks.size}/${RetouchStroke.MAX_STROKES} marks")
+            Text(if(session.masking)"Black restores original pixels • white removes • pinch to zoom" else if(mode==2)"Drag to move the enlarged artwork" else if(marks.size==RetouchStroke.MAX_STROKES)"Stroke limit reached; undo or clear a mark" else "Draw directly on the stencil • ${marks.size}/${RetouchStroke.MAX_STROKES} marks")
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                 Text("Brush",Modifier.width(65.dp))
                 Slider(value=size.toFloat(),onValueChange={size=it.toInt()},valueRange=10f..1500f,modifier=Modifier.weight(1f),enabled=mode!=2)
@@ -220,4 +231,20 @@ fun RetouchDialog(session:RetouchSession,onDismiss:()->Unit,onApply:(List<Retouc
         }
     }
     if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Discard touch-ups?")},text={Text("Your changes in this editing session won't be applied.")},confirmButton={TextButton({confirm=false;onDismiss()}){Text("Discard")}},dismissButton={TextButton({confirm=false}){Text("Keep editing")}})
+}
+
+fun paintMask(current:Bitmap,original:Bitmap,marks:List<RetouchStroke>):Bitmap{
+    val layer=Bitmap.createBitmap(current.width,current.height,Bitmap.Config.ARGB_8888)
+    val c=Canvas(layer)
+    val paint=Paint()
+    for(s in marks)drawStroke(c,s,current.width,current.height,false,paint)
+    val mask=bitmapPixels(layer)
+    layer.recycle()
+    val src=bitmapPixels(original)
+    val out=bitmapPixels(current)
+    for(i in mask.indices)when(mask[i]){
+        -1->out[i]=0
+        android.graphics.Color.BLACK->out[i]=src[i]
+    }
+    return Bitmap.createBitmap(out,current.width,current.height,Bitmap.Config.ARGB_8888)
 }

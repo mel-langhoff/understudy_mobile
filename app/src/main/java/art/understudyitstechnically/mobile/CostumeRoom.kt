@@ -38,9 +38,24 @@ fun CostumeRoom(source:Bitmap?,current:EditSettings,lock:(Boolean)->Unit,send:(B
     var useModel by remember{mutableStateOf(false)}
     var job by remember{mutableStateOf<Job?>(null)}
     var status by remember{mutableStateOf("")}
-    val free=job==null
-    var cached by remember(source,current){mutableStateOf<Pair<Int,Bitmap>?>(null)}
-    var output by remember(source,current,selected,stencil,threshold,useModel,model){mutableStateOf<Bitmap?>(null)}
+    var reviewing by remember{mutableStateOf(false)}
+    val free=job==null&&!reviewing
+    val saver=remember{(ctx.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode}
+    var neural by remember{mutableStateOf(!saver)}
+    var strength by remember{mutableIntStateOf(80)}
+    var detail by remember{mutableIntStateOf(55)}
+    var secondary by remember{mutableIntStateOf(6)}
+    var blend by remember{mutableIntStateOf(0)}
+    var compare by remember{mutableStateOf(false)}
+    val recipe=listOf(neural,strength,detail,secondary,blend)
+    var cached by remember(source,current,recipe){mutableStateOf<Pair<Int,Bitmap>?>(null)}
+    var profile by remember{mutableIntStateOf(1)}
+    var baseOutput by remember(source,current,selected,stencil,threshold,useModel,model,recipe,profile){mutableStateOf<Bitmap?>(null)}
+    var marks by remember(baseOutput){mutableStateOf(emptyList<RetouchStroke>())}
+    var editing by remember(baseOutput){mutableStateOf(false)}
+    val brushed=remember(baseOutput,marks){baseOutput?.let{applyRetouch(it,marks,false)}}
+    var layers by remember(brushed){mutableStateOf(emptyList<PatchEdit>())}
+    var output by remember(brushed){mutableStateOf(brushed)}
     val save=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")){uri->
         val image=output
         if(uri!=null&&image!=null)scope.launch{
@@ -69,8 +84,9 @@ fun CostumeRoom(source:Bitmap?,current:EditSettings,lock:(Boolean)->Unit,send:(B
             }catch(e:Exception){status="Choose a Windows 3.5 ink-candidate.json under 128 KiB"}
         }
     }
-    Text("Banjo, 57 Ways",style=MaterialTheme.typography.titleLarge)
-    Text("Style references • Local filters approximate the artwork.")
+    Text("Costume Department",style=MaterialTheme.typography.titleLarge)
+    if(saver)Text("Battery Saver • Classic selected initially. Neural remains available.")
+    Text("Banjo references • Offline style transfer")
     OutlinedTextField(query,{query=it.take(50)},enabled=free,label={Text("Search styles")},singleLine=true,modifier=Modifier.fillMaxWidth())
     val ids=(1..57).filter{names[it-1].contains(query,true)||it.toString().padStart(2,'0').contains(query)}
     if(ids.isEmpty())Text("No matching costumes")
@@ -94,8 +110,26 @@ fun CostumeRoom(source:Bitmap?,current:EditSettings,lock:(Boolean)->Unit,send:(B
         FilterChip(!stencil,{stencil=false},enabled=free,label={Text("Artistic filter")})
         FilterChip(stencil,{stencil=true},enabled=free,label={Text("Stencil")})
     }
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        FilterChip(neural,{neural=true},enabled=free,label={Text("Neural")})
+        FilterChip(!neural,{neural=false},enabled=free,label={Text("Classic")})
+    }
+    if(neural){
+        Text("Style strength · $strength%")
+        Slider(strength.toFloat(),{strength=it.toInt()},enabled=free,valueRange=0f..100f)
+        Text("Protect original edges · $detail%")
+        Slider(detail.toFloat(),{detail=it.toInt()},enabled=free,valueRange=0f..100f)
+        OutlinedButton({secondary=selected;blend=35},enabled=free){Text("Pin as second style")}
+        Text("Blend · ${names[secondary-1]} · $blend%")
+        Slider(blend.toFloat(),{blend=it.toInt()},enabled=free,valueRange=0f..100f)
+        Text("Pin a style, then choose another tile. Use 0% for a single style. Transparent cutouts stay white.",style=MaterialTheme.typography.bodySmall)
+    }
     if(stencil){
         if(!useModel){
+            Text("Contour guide")
+            listOf("Cutoff only","Portrait • softer","Fur / fine detail").forEachIndexed{i,label->
+                FilterChip(profile==i,{profile=i},enabled=free,label={Text(label)})
+            }
             Text("Ink cutoff $threshold")
             Slider(threshold.toFloat(),{threshold=it.toInt()},enabled=free,valueRange=1f..254f)
         }
@@ -103,26 +137,34 @@ fun CostumeRoom(source:Bitmap?,current:EditSettings,lock:(Boolean)->Unit,send:(B
         if(model!=null)FilterChip(useModel,{useModel=!useModel},enabled=free,label={Text("Learned ink • experimental")})
     }
     if(source==null)Text("Import a photograph in Studio first.")
+    if(marks.isNotEmpty()||layers.isNotEmpty())Text("Save or export before changing settings. Changes clear corrections.")
     if(free)Button({
         val src=source?:return@Button
+        heatWarning(ctx)?.let{status=it;return@Button}
         val id=selected
         val lookup=if(useModel)model else null
         val mode=stencil
         val cut=threshold
-        lock(true);status=""
+        lock(true);status="Rendering locally…"
         job=scope.launch(start=CoroutineStart.LAZY){
             try{
                 val art=cached?.takeIf{it.first==id}?.second?:runInterruptible(Dispatchers.Default){
                     val im=alignedPhoto(src,current)
                     try{
+                        if(neural) Muse.paint(ctx,im,id,secondary,blend,strength,detail) else {
                         val p=Wardrobe(im.width,im.height,bitmapPixels(im)).draw(id)
                         Bitmap.createBitmap(p,im.width,im.height,Bitmap.Config.ARGB_8888)
+                        }
                     }finally{if(im!==src)im.recycle()}
                 }
                 ensureActive()
                 cached=id to art
-                output=if(!mode)art else withContext(Dispatchers.Default){
-                    Bitmap.createBitmap(Wardrobe.ink(bitmapPixels(art),art.width,art.height,cut,lookup),art.width,art.height,Bitmap.Config.ARGB_8888)
+                baseOutput=if(!mode)art else withContext(Dispatchers.Default){
+                    val aligned=alignedPhoto(src,current)
+                    try{
+                        val pixels=Apprentice.finish(bitmapPixels(aligned),bitmapPixels(art),art.width,art.height,cut,profile,lookup)
+                        Bitmap.createBitmap(pixels,art.width,art.height,Bitmap.Config.ARGB_8888)
+                    }finally{if(aligned!==src)aligned.recycle()}
                 }
                 status="Finished • inspect detail before printing"
             }catch(e:CancellationException){status="Cancelled";throw e}
@@ -131,14 +173,27 @@ fun CostumeRoom(source:Bitmap?,current:EditSettings,lock:(Boolean)->Unit,send:(B
         }
         job?.invokeOnCompletion { scope.launch { if(job?.isCompleted==true){job=null;lock(false)} } };job?.start()
     },enabled=source!=null,modifier=Modifier.fillMaxWidth()){Text("Apply to my photo")}
-    else{
+    else if(job!=null){
         LinearProgressIndicator(Modifier.fillMaxWidth())
         OutlinedButton({job?.cancel()}){Text("Cancel")}
     }
     if(status.isNotEmpty())Text(status)
     output?.let{im->
-        Image(im.asImageBitmap(),"Your result",Modifier.fillMaxWidth().height(340.dp))
+        FilterChip(compare,{compare=!compare},label={Text("Compare with original")})
+        if(compare)CompareWipe(source,im,current) else Image(im.asImageBitmap(),"Your result",Modifier.fillMaxWidth().height(340.dp))
         Button({save.launch(names[selected-1]+(if(stencil)"-stencil" else "-art")+".png")},enabled=free){Text("Save PNG")}
+        if(stencil&&source!=null){
+            Finishing(requireNotNull(brushed),im,layers,free,{image,steps->output=image;layers=steps},{reviewing=it;lock(it)})
+            OutlinedButton({editing=true},enabled=free&&layers.isEmpty()){Text("Correct ink before review")}
+            if(editing)RetouchDialog(RetouchSession(requireNotNull(baseOutput),marks,false),{editing=false}){marks=it;editing=false}
+            cached?.second?.let{raw->
+                key(baseOutput){
+                    Review(source,current,raw,im,selected,names[selected-1],threshold,useModel,marks.isNotEmpty()||layers.any{it.enabled},
+                        "neural=$neural strength=$strength detail=$detail second=$secondary blend=$blend profile=$profile",free,
+                        {reviewing=it;lock(it)}){model=it;useModel=true;status="Candidate loaded • tap Apply"}
+                }
+            }
+        }
         if(stencil)OutlinedButton({send(im,names[selected-1])},enabled=free){Text("Edit stencil in Studio")}
     }
 }

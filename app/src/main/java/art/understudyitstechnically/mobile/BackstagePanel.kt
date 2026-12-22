@@ -43,10 +43,10 @@ fun BackstagePanel(source:Bitmap?,busy:Boolean,run:(suspend (Bitmap)->Bitmap)->U
             Text("ABI: ${Build.SUPPORTED_ABIS.joinToString()} · RAM: ${mem.totalMem/1024/1024} MB")
             Text("ONNX Runtime 1.22.0 · CPU · 320 × 320 segmentation")
             Text(status)
-            Button({picker.launch(arrayOf("*/*"))},Modifier.fillMaxWidth(),enabled=!busy&&!installing){Text("IMPORT U2NET.ONNX")}
+            Button({picker.launch(arrayOf("*/*"))},Modifier.fillMaxWidth(),enabled=!busy&&!installing){Text("IMPORT U2NET / U2NETP")}
             if(installing)LinearProgressIndicator(Modifier.fillMaxWidth())
             Button({run{bitmap->U2Net.cutout(context,bitmap)}},Modifier.fillMaxWidth(),enabled=source!=null&&installed&&!busy&&!installing){Text("REMOVE BACKGROUND")}
-            if(!installed)Text("Copy the full rembg u2net.onnx model to your phone's Downloads folder and select it above.")
+            if(!installed)Text("Copy the rembg u2netp.onnx or u2net.onnx model to your phone's Downloads folder and select it above.")
             Text("The model runs on your phone. Use Restore background in Studio to undo the cutout. Saved projects retain both images.")
             Text("This is neural background segmentation, not generative stencil AI. The Studio still uses editable local filters.")
         }
