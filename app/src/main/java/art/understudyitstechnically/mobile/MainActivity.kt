@@ -207,7 +207,7 @@ fun Studio() {
     val theatre=LocalPalace.current
     val switchTheme=LocalSwitch.current
     var menuOpen by remember{mutableStateOf(false)}
-    val tabs=listOf("Studio","57 Babies","Director","Workshop","Gallery","Backstage","Batch","Materials","Fourth Wall","Trials","Color Lift")
+    val tabs=listOf("Studio","Costume Department","Director","Workshop","Gallery","Backstage","Batch","Materials","Fourth Wall","Trials","Color Lift")
     val pageScroll=rememberScrollState()
     LaunchedEffect(tab){pageScroll.scrollTo(0)}
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(dark,if(theatre)Color(0xFF104659) else Color(0xFF3A1045),dark)))
@@ -217,7 +217,7 @@ fun Studio() {
             Column(Modifier.weight(1f)){
                 Text("UNDERSTUDY",color=gold,fontSize=26.sp,fontWeight=FontWeight.Black)
                 Text("Technically Art.",color=pink,fontSize=18.sp,fontWeight=FontWeight.Bold)
-                Text(if(theatre)"ELECTRIC PALACE  /  2.1 BETA" else "GEORGE FOREMAN  /  2.1 BETA",color=Color.White,fontSize=11.sp)
+                Text(if(theatre)"ELECTRIC PALACE  /  3.5 BETA" else "GEORGE FOREMAN  /  3.5 BETA",color=Color.White,fontSize=11.sp)
             }
         }
         if(theatre)HorizontalDivider(color=gold) else GoldChain()
@@ -259,7 +259,7 @@ fun Studio() {
                 }else Artwork("STENCIL",result?.bitmap,Modifier.fillMaxWidth(),height=360)
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     IcedButton({update(styleForCurrent(studioStyles.first{it.name=="Stage door"},settings))},enabled=editable){Text("Portrait")}
-                    OutlinedButton({tab=1},enabled=editable){Text("57 Babies")}
+                    OutlinedButton({tab=1},enabled=editable){Text("Costume Department")}
                     OutlinedButton({tab=10},enabled=editable){Text("Color Lift")}
                     OutlinedButton({tab=5},enabled=editable){Text("Backstage")}
                 }
@@ -278,7 +278,7 @@ fun Studio() {
                     Box {
                         OutlinedButton({modes=true},Modifier.fillMaxWidth(),enabled=editable){Text(if(settings.technique>0)"${Babies.ALL[settings.technique-1].code()} · ${Babies.ALL[settings.technique-1].name}  ▾" else "Mode: ${settings.mode.name.lowercase().replaceFirstChar{it.uppercase()}}  ▾")}
                         DropdownMenu(expanded=modes,onDismissRequest={modes=false}){
-                            DropdownMenuItem(text={Text("Browse 57 Babies")},onClick={modes=false;tab=1})
+                            DropdownMenuItem(text={Text("Browse Costume Department")},onClick={modes=false;tab=1})
                             PrintEngine.Mode.values().forEach{mode->DropdownMenuItem(text={Text(mode.name.lowercase().replaceFirstChar{it.uppercase()})},onClick={update(settings.copy(mode=mode,technique=0));modes=false})}
                         }
                     }
@@ -320,9 +320,35 @@ fun Studio() {
                 }
                 Text("On-device editing • no uploads",color=gold,fontSize=12.sp)
             }
-            1 -> Section("STYLE AUDITIONS"){
-                StyleAuditions(photo,settings,editable,{batchBusy=it}){selected->update(selected);tab=0}
-                MyStyles(shelf,personal,settings,editable,{personal=shelf.styles()}){chosen->update(chosen);tab=0}
+            1 -> Section("THE COSTUME DEPARTMENT"){
+                var room by remember { mutableIntStateOf(0) }
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    FilterChip(room==0,{room=0},enabled=!busy&&!batchBusy,label={Text("Banjo")})
+                    FilterChip(room==1,{room=1},enabled=!busy&&!batchBusy,label={Text("Quick filters")})
+                    FilterChip(room==2,{room=2},enabled=!busy&&!batchBusy,label={Text("Windows takes")})
+                }
+                if(room==0){
+                    CostumeRoom(photo,settings,{batchBusy=it}){image,title->
+                        replaceSafely{
+                            photo=image;imageRevision++;lastSaved=null;name=title;preCutout=null;projectId=null
+                            settings=EditSettings(mode=PrintEngine.Mode.GLOBAL,contrast=100,smooth=false)
+                            undo.clear();redo.clear();sliderStart=null;tab=0
+                            message="Stencil opened as a new source. Save a copy."
+                        }
+                    }
+                }else if(room==2){
+                    CostumeTransfer(!busy&&!batchBusy,{batchBusy=it}){image,title->
+                        replaceSafely{
+                            photo=image;imageRevision++;lastSaved=null;name=title;preCutout=null;projectId=null
+                            settings=EditSettings(mode=PrintEngine.Mode.GLOBAL,contrast=100,smooth=false)
+                            undo.clear();redo.clear();sliderStart=null;tab=0
+                            message="Windows artwork opened as a new Studio source."
+                        }
+                    }
+                }else{
+                    StyleAuditions(photo,settings,editable,{batchBusy=it}){selected->update(selected);tab=0}
+                    MyStyles(shelf,personal,settings,editable,{personal=shelf.styles()}){chosen->update(chosen);tab=0}
+                }
 
             }
             2 -> Section("THE DIRECTOR"){
