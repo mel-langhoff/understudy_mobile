@@ -13,8 +13,8 @@ android {
         applicationId = "art.understudyitstechnically.mobile"
         minSdk = 28
         targetSdk = 37
-        versionCode = 22
-        versionName = "2.1.0-beta1"
+        versionCode = 24
+        versionName = "3.5.0-beta1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

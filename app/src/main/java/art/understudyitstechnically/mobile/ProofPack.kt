@@ -35,7 +35,7 @@ suspend fun makeProofPack(source:Bitmap,current:EditSettings,styles:List<StylePr
                 try{
                     val c=page.canvas
                     val label=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=16f;isFakeBoldText=true}
-                    c.drawText(if(babies)"UNDERSTUDY    /    57 BABIES" else "UNDERSTUDY    /    BANJO, 57 WAYS",24f,32f,label)
+                    c.drawText(if(babies)"UNDERSTUDY    /    COSTUME / ENGRAVING PLATES" else "UNDERSTUDY    /    COSTUME / CLASSIC FILTERS",24f,32f,label)
                     label.textSize=10f
                     c.drawText("Page ${pageIndex+1} of ${pages.size}    •    Style proofs    •    Use Workshop for actual-size printing.",24f,49f,label)
                     group.forEachIndexed{i,style->
@@ -49,6 +49,7 @@ suspend fun makeProofPack(source:Bitmap,current:EditSettings,styles:List<StylePr
                             zip.closeEntry()
                             val report=PrintEngine.inspect(bitmapPixels(image),image.width,image.height,settings.invert)
                             recipes.put(JSONObject().put("file",entry.exportName()).put("style",style.name)
+                                .put("code",entry.code()).put("collection",if(babies)"engraving-plates" else "classic-filters")
                                 .put("number",entry.code().removePrefix("B").toInt()).put("family",entry.family)
                                 .put("inkPercent",report.coverage).put("filter",settings.recipe().json()))
                             val x=24f+i%2*286f
@@ -125,7 +126,7 @@ fun ProofPack(source:Bitmap,current:EditSettings,styles:List<StylePreset>,enable
                 }
                 ensureActive()
                 pending=file;saving=true;status="Choose where to save."
-                save.launch(if(selected.first().settings.technique!=0)"57-Babies-$count.zip" else "Banjo-$count-styles.zip")
+                save.launch(if(selected.first().settings.technique!=0)"Costume-Plates-$count.zip" else "Costume-Classic-$count.zip")
                 handedOff=true
             }catch(e:CancellationException){status="Cancelled. Temporary files removed.";throw e}
             catch(e:Exception){status="Export stopped. ${e.message}"}
